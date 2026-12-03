@@ -5,10 +5,19 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+
 namespace SmartVisionStation
 {
     public partial class MainWindow : Window
     {
+
+        // 保存当前裁剪出来的 ROI 图像
+        private HObject? _croppedImage;
+        // HALCON 形状模板句柄
+        private HTuple _modelID = new HTuple();
+
+        // 标记是否已经创建模板
+        private bool _modelCreated = false;
         private HObject _currentImage;
         // 是否正在框选 ROI
         private bool _isDrawingROI = false;
@@ -28,6 +37,9 @@ namespace SmartVisionStation
         private double _partCol1;
         private double _partRow2;
         private double _partCol2;
+
+        // 保存模板轮廓
+        private HObject? _modelContours;
 
         public MainWindow()
         {
@@ -49,7 +61,7 @@ namespace SmartVisionStation
 
 
         // 鼠标移动事件
-        private void HalconWindow_MouseMove( object sender, MouseEventArgs e)
+        private void HalconWindow_MouseMove(object sender, MouseEventArgs e)
         {
             // 当前没有进行 ROI 框选，直接返回
             if (!_isDrawingROI)
@@ -155,6 +167,38 @@ namespace SmartVisionStation
     out double column2
 );
 
+            // 1. 根据坐标生成矩形区域
+            HOperatorSet.GenRectangle1(
+                out HObject roiRegion,
+                row1,
+                column1,
+                row2,
+                column2
+            );
+
+            // 2. 限制图像处理区域
+            HOperatorSet.ReduceDomain(
+                _currentImage,
+                roiRegion,
+                out HObject reducedImage
+            );
+
+            // 3. 真正裁剪出 ROI 图像
+            // 释放之前的 ROI 图像
+            _croppedImage?.Dispose();
+
+            // 保存新的 ROI 图像
+            HOperatorSet.CropDomain(
+                reducedImage,
+                out _croppedImage
+            );
+
+            // 4. 清空窗口并显示裁剪结果
+            HalconWindow.HalconWindow.ClearWindow();
+            HalconWindow.HalconWindow.DispObj(_croppedImage);
+            // ROI 裁剪完成，自动创建 Shape Model
+            CreateShapeModel();
+
             MessageBox.Show(
                 $"HALCON 图像坐标：\n\n" +
                 $"Row1：{row1:F2}\n" +
@@ -184,6 +228,64 @@ namespace SmartVisionStation
             {
                 MessageBox.Show(
                     "HALCON 调用失败：\n" + ex.Message
+                );
+            }
+        }
+
+        // 创建匹配模板
+        private void CreateShapeModel()
+        {
+            // 1. 检查 ROI 图像是否存在
+            if (_croppedImage == null)
+            {
+                MessageBox.Show("请先绘制 ROI！");
+                return;
+            }
+
+            try
+            {
+                // 2. 创建形状模板
+                HOperatorSet.CreateShapeModel(
+                                _croppedImage,
+                                "auto",
+                                -Math.PI,
+                                Math.PI * 2,
+                                "auto",
+                                "auto",
+                                "use_polarity",
+                                "auto",
+                                "auto",
+                                out _modelID
+                            );
+
+                // 获取模板轮廓
+                HOperatorSet.GetShapeModelContours(
+                    out _modelContours,
+                    _modelID,
+                    1
+                );
+
+                // 清空窗口
+                HalconWindow.HalconWindow.ClearWindow();
+
+                // 显示裁剪后的 ROI 图像
+                HalconWindow.HalconWindow.DispObj(_croppedImage);
+
+                // 设置绿色显示模板轮廓
+                HalconWindow.HalconWindow.SetColor("green");
+
+                // 显示模板轮廓
+                HalconWindow.HalconWindow.DispObj(_modelContours);
+
+                // 3. 标记模板创建成功
+                _modelCreated = true;
+
+                MessageBox.Show("Shape Model 模板创建成功！");
+            }
+            catch (HalconException ex)
+            {
+                MessageBox.Show(
+                    "模板创建失败：\n" + ex.Message
                 );
             }
         }
@@ -336,10 +438,159 @@ namespace SmartVisionStation
                 MessageBox.Show("请先打开一张图片！");
                 return;
             }
-
+            // 进入 ROI 绘制状态
             _isDrawingROI = true;
 
             MessageBox.Show("请在图像上按住鼠标左键，拖动框选模板区域。");
+        }
+
+        private void FindModel_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_modelCreated)
+            {
+                MessageBox.Show("请先创建 Shape Model 模板！");
+                return;
+            }
+
+            if (_currentImage == null)
+            {
+                MessageBox.Show("请先打开待匹配图片！");
+                return;
+            }
+
+            // 调用真正的模板匹配函数
+            FindShapeModel();
+        }
+
+
+        private void FindShapeModel()
+        {
+            // 初始化 HALCON 输出变量
+            HTuple row = new HTuple();
+            HTuple column = new HTuple();
+            HTuple angle = new HTuple();
+            HTuple score = new HTuple();
+
+            HObject contours = new HObject();
+
+            try
+            {
+                // 1. 清空 HALCON 窗口
+                HalconWindow.HalconWindow.ClearWindow();
+
+                // 2. 显示当前图像
+                HalconWindow.HalconWindow.DispObj(_currentImage);
+
+                // 3. 执行 Shape Model 匹配
+                HOperatorSet.FindShapeModel(
+                    _currentImage,
+                    _modelID,
+                    -Math.PI,
+                    Math.PI * 2,
+                    0.4,
+                    10,
+                    0.5,
+                    "least_squares",
+                    0,
+                    0.8,
+                    out row,
+                    out column,
+                    out angle,
+                    out score
+                );
+
+                // 4. 判断是否找到目标
+                if (score.Length == 0)
+                {
+                    MessageBox.Show("没有找到匹配目标！");
+                    return;
+                }
+
+                // 5. 获取模板轮廓
+                HOperatorSet.GetShapeModelContours(
+                    out contours,
+                    _modelID,
+                    1
+                );
+
+                HalconWindow.HalconWindow.SetColor("green");
+
+                // 6. 遍历所有匹配结果
+                string resultText = $"成功找到 {score.Length} 个目标！\n\n";
+
+                for (int i = 0; i < score.Length; i++)
+                {
+                    HTuple homMat2D = new HTuple();
+                    HObject transformedContours = new HObject();
+
+                    try
+                    {
+                        // 计算当前目标的刚性变换矩阵
+                        HOperatorSet.VectorAngleToRigid(
+                            0,
+                            0,
+                            0,
+                            row[i],
+                            column[i],
+                            angle[i],
+                            out homMat2D
+                        );
+
+                        // 将模板轮廓变换到目标位置
+                        HOperatorSet.AffineTransContourXld(
+                            contours,
+                            out transformedContours,
+                            homMat2D
+                        );
+
+                        // 显示当前目标轮廓
+                        HalconWindow.HalconWindow.DispObj(
+                            transformedContours
+                        );
+
+                        // 记录匹配信息
+                        // 将 HALCON HTuple 转换为 C# double
+                        double rowValue = row[i].D;
+                        double columnValue = column[i].D;
+                        double angleValue = angle[i].D;
+                        double scoreValue = score[i].D;
+
+                        // 将弧度转换为角度
+                        double angleDegree = angleValue * 180.0 / Math.PI;
+
+                        // 记录匹配信息
+                        resultText +=
+                            $"目标 {i + 1}\n" +
+                            $"Row：{rowValue:F2}\n" +
+                            $"Column：{columnValue:F2}\n" +
+                            $"Angle：{angleDegree:F2}°\n" +
+                            $"Score：{scoreValue:F3}\n\n";
+                    }
+                    finally
+                    {
+                        // 释放当前目标的临时资源
+                        transformedContours.Dispose();
+                        homMat2D.Dispose();
+                    }
+                }
+
+                // 7. 显示所有匹配结果
+                MessageBox.Show(resultText);
+            }
+            catch (HalconException ex)
+            {
+                MessageBox.Show("模板匹配失败：\n" + ex.Message);
+            }
+            finally
+            {
+                // 8. 统一释放资源
+                contours.Dispose();
+
+                row.Dispose();
+                column.Dispose();
+                angle.Dispose();
+                score.Dispose();
+            }
         }
     }
 }

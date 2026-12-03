@@ -42,6 +42,12 @@
                     Margin="10,0,0,0"
                     Click="CreateModel_Click"/>
 
+            <Button Content="模板匹配"
+        Width="100"
+        Height="35"
+        Margin="5"
+        Click="FindModel_Click"/>
+
         </StackPanel>
 
         <!-- HALCON 图像显示区 -->
