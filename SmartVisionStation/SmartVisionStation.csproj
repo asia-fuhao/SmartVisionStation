@@ -13,4 +13,10 @@
     <PackageReference Include="MVTec.HalconDotNet-Windows" Version="26050.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Images\" />
+    <Folder Include="Algorithm\" />
+    <Folder Include="Models\" />
+  </ItemGroup>
+
 </Project>

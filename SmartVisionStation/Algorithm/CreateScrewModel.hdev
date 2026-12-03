@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<hdevelop file_version="1.2" halcon_version="26.05.0.0">
+<procedure name="main">
+<interface/>
+<body>
+<c></c>
+<c>* 1. 读取模板图片</c>
+<l>* read_image (Image, 'C:/Users/25652/OneDrive/桌面/WPF开发/SmartVisionStation/SmartVisionStation/Images/clip3.jpg')</l>
+<c></c>
+<c>* 2. 显示图片</c>
+<l>* dev_display (Image)</l>
+<c></c>
+<c>* 3. 获取图形窗口</c>
+<l>* dev_get_window (WindowHandle)</l>
+<c></c>
+<c>* 4. 框选螺丝</c>
+<l>* draw_rectangle1 (WindowHandle, Row1, Column1, Row2, Column2)</l>
+<c></c>
+<c>* 5. 创建模板区域</c>
+<l>* gen_rectangle1 (ROI, Row1, Column1, Row2, Column2)</l>
+<c></c>
+<c>* 6. 提取模板区域</c>
+<l>* reduce_domain (Image, ROI, TemplateImage)</l>
+<c></c>
+<c>* 7. 创建普通形状模型</c>
+<l>* create_shape_model (TemplateImage, 'auto', rad(-180), rad(360), rad(1), 'auto', 'use_polarity', 'auto', 'auto', ModelID)</l>
+<c></c>
+<c>* 8. 保存模型</c>
+<l>* write_shape_model (ModelID, 'C:/Users/25652/OneDrive/桌面/WPF开发/SmartVisionStation/SmartVisionStation/Models/Clip_01.shm')</l>
+<c></c>
+<c>* 9. 释放模型</c>
+<l>* clear_shape_model (ModelID)</l>
+<c></c>
+<c>* 10. 显示完成信息</c>
+<l>* dev_display (Image)</l>
+<l>* disp_message (WindowHandle, 'Model Created!', 'window', 20, 20, 'green', 'false')</l>
+<c></c>
+<c>* Shape Model 形状模板匹配 Demo</c>
+<c>* 使用图片：metal-parts/metal-parts-01.png 金属零件，特征清晰，匹配稳定</c>
+<l>dev_close_window ()</l>
+<l>dev_update_off ()</l>
+<c></c>
+<c>*1. 读取模板原图，截取单个零件ROI制作模板</c>
+<l>read_image (TemplateImg, 'C:/Users/25652/OneDrive/桌面/WPF开发/SmartVisionStation/SmartVisionStation/Images/clip3.jpg')</l>
+<l>get_image_size (TemplateImg, W, H)</l>
+<l>dev_open_window_fit_image (TemplateImg, 0, 0, -1, -1, WinHandle)</l>
+<c>* 2. 显示图像</c>
+<l>dev_display (TemplateImg)</l>
+<c>* ROI框选第一个金属零件，剔除背景干扰</c>
+<l>draw_rectangle1 (WinHandle, Row1, Column1, Row2, Column2)</l>
+<l>gen_rectangle1 (ROI, Row1, Column1, Row2, Column2)</l>
+<l>reduce_domain (TemplateImg, ROI, TemplateROI)</l>
+<c></c>
+<l>dev_display (TemplateROI)</l>
+<c></c>
+<c>* 创建形状模板，允许±130°旋转</c>
+<l>create_shape_model (TemplateROI, 'auto', -rad(130), rad(260), 'auto', 'auto', 'use_polarity', 'auto', 'auto', ModelID)</l>
+<c></c>
+<c>*2. 读取待测图片，同数据集，零件平移+轻微旋转</c>
+<l>read_image (Image, 'C:/Users/25652/OneDrive/桌面/WPF开发/SmartVisionStation/SmartVisionStation/Images/clip3.jpg')</l>
+<l>dev_display (Image)</l>
+<c></c>
+<c>*3. 模板搜索</c>
+<l>find_shape_model (Image, ModelID, -rad(130), rad(260), 0.7, 2, 0.5, 'least_squares', 0, 0.8, Row, Column, Phi, Score)</l>
+<c></c>
+<c>*4. 判断+可视化结果</c>
+<l>if (Score &gt; 0.7)</l>
+<l>    disp_message (WinHandle, '匹配成功', 'window', 10, 10, 'green', 'true')</l>
+<l>    dev_display_shape_matching_results (ModelID, 'red', Row, Column, Phi, 1, 1, 0)</l>
+<l>    disp_message (WinHandle, 'Row:'+Row$'6.2f'+' Col:'+Column$'6.2f'+' Angle:'+deg(Phi)$'5.2f'+'° Score:'+Score$'0.3f', 'window', 40, 10, 'blue', 'true')</l>
+<l>else</l>
+<l>    disp_message (WinHandle, '匹配失败', 'window', 10,10, 'red', 'true')</l>
+<l>endif</l>
+<c></c>
+<c>*释放资源</c>
+<l>clear_shape_model (ModelID)</l>
+<c></c>
+<c></c>
+</body>
+<docu id="main">
+<parameters/>
+</docu>
+</procedure>
+</hdevelop>

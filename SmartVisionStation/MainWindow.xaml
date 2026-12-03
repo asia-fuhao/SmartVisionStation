@@ -6,8 +6,12 @@
         xmlns:local="clr-namespace:SmartVisionStation"
         xmlns:ha="http://schemas.mvtec.com/halcondotnet"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
+        Title="Smart Vision Station"
+        Height="450"
+        Width="800">
+
     <Grid>
+
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -15,28 +19,51 @@
 
         <!-- 顶部操作区 -->
         <StackPanel Grid.Row="0"
-                Orientation="Horizontal"
-                Margin="10">
+                    Orientation="Horizontal"
+                    Margin="10">
 
+            <!-- 测试 HALCON -->
             <Button Content="测试 HALCON"
-                Width="120"
-                Height="35"
-                Margin="0,0,10,0"
-                Click="TestHalcon_Click"/>
+                    Width="120"
+                    Height="35"
+                    Margin="0,0,10,0"
+                    Click="TestHalcon_Click"/>
 
+            <!-- 打开图片 -->
             <Button Content="打开图片"
-                Width="120"
-                Height="35"
-                Click="OpenImage_Click"/>
+                    Width="120"
+                    Height="35"
+                    Click="OpenImage_Click"/>
+
+            <!-- 创建模板 -->
+            <Button Content="创建模板"
+                    Width="120"
+                    Height="35"
+                    Margin="10,0,0,0"
+                    Click="CreateModel_Click"/>
 
         </StackPanel>
 
         <!-- HALCON 图像显示区 -->
-        <ha:HSmartWindowControlWPF
-        x:Name="HalconWindow"
-        Grid.Row="1"
-        HorizontalAlignment="Stretch"
-        VerticalAlignment="Stretch"/>
+        <Grid Grid.Row="1">
+
+            <!-- HALCON 图像窗口 -->
+            <ha:HSmartWindowControlWPF
+                x:Name="HalconWindow"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch"
+                PreviewMouseLeftButtonDown="HalconWindow_MouseLeftButtonDown"
+                PreviewMouseMove="HalconWindow_MouseMove"
+                PreviewMouseLeftButtonUp="HalconWindow_MouseLeftButtonUp"/>
+
+            <!-- ROI 绘制画布 -->
+            <Canvas
+                x:Name="ROICanvas"
+                Background="Transparent"
+                IsHitTestVisible="False"/>
+
+        </Grid>
 
     </Grid>
+
 </Window>

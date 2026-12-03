@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<hdevelop file_version="1.2" halcon_version="26.05.0.0">
+<procedure name="main">
+<interface/>
+<body>
+<c></c>
+<c>* 1. 读取第二张测试图片</c>
+<l>read_image (Image, 'C:/Users/25652/OneDrive/桌面/WPF开发/SmartVisionStation/SmartVisionStation/Images/clip3.jpg')</l>
+<c></c>
+<c>* 2. 显示测试图片</c>
+<l>dev_display (Image)</l>
+<c></c>
+<c>* 3. 读取已有模型</c>
+<l>read_shape_model ('C:/Users/25652/OneDrive/桌面/WPF开发/SmartVisionStation/SmartVisionStation/Models/Clip_01.shm', ModelID)</l>
+<c></c>
+<c>* 4. 执行匹配</c>
+<l>find_shape_model (Image, ModelID, rad(-180), rad(360), 0.5, 1, 0.5, 'least_squares', 0, 0.9, Row, Column, Angle, Score)</l>
+<c></c>
+<c>* 5. 获取匹配数量</c>
+<l>tuple_length (Score, NumMatches)</l>
+<c></c>
+<c>* 6. 获取图形窗口</c>
+<l>dev_get_window (WindowHandle)</l>
+<c></c>
+<c>* 7. 判断匹配结果</c>
+<l>if (NumMatches &gt; 0)</l>
+<c></c>
+<c>    * 绘制匹配中心</c>
+<l>    dev_set_color ('green')</l>
+<l>    gen_cross_contour_xld (Cross, Row, Column, 30, Angle)</l>
+<l>    dev_display (Cross)</l>
+<c></c>
+<c>    * 显示成功</c>
+<l>    disp_message (WindowHandle, 'Match Success!', 'window', 20, 20, 'green', 'false')</l>
+<c></c>
+<l>else</l>
+<c></c>
+<c>    * 显示失败</c>
+<l>    disp_message (WindowHandle, 'No Match!', 'window', 20, 20, 'red', 'false')</l>
+<c></c>
+<l>endif</l>
+<c></c>
+<c>* 8. 释放模型</c>
+<l>clear_shape_model (ModelID)</l>
+<c></c>
+</body>
+<docu id="main">
+<parameters/>
+</docu>
+</procedure>
+</hdevelop>
