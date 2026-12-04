@@ -13,12 +13,13 @@ namespace SmartVisionStation
 
         // 保存当前裁剪出来的 ROI 图像
         private HObject? _croppedImage;
+        private HObject? _templateImage;
         // HALCON 形状模板句柄
         private HTuple _modelID = new HTuple();
 
         // 标记是否已经创建模板
         private bool _modelCreated = false;
-        private HObject _currentImage;
+        private HObject? _currentImage;
         // 是否正在框选 ROI
         private bool _isDrawingROI = false;
 
@@ -61,11 +62,11 @@ namespace SmartVisionStation
             if (!_isDrawingROI)
                 return;
 
-            _roiStartPoint = e.GetPosition(HalconWindow);
+            _roiStartPoint = e.GetPosition(TemplateHalconWindow);
 
             e.Handled = true;
 
-            HalconWindow.CaptureMouse();
+            TemplateHalconWindow.CaptureMouse();
         }
 
 
@@ -88,7 +89,7 @@ namespace SmartVisionStation
 
             // 获取当前鼠标位置
             System.Windows.Point currentPoint =
-                e.GetPosition(ROICanvas);
+                e.GetPosition(TemplateROICanvas);
 
             // 计算矩形左上角坐标
             double left = Math.Min(
@@ -119,7 +120,7 @@ namespace SmartVisionStation
                 _roiRectangle.StrokeThickness = 2;
                 _roiRectangle.Fill = Brushes.Transparent;
 
-                ROICanvas.Children.Add(_roiRectangle);
+                TemplateROICanvas.Children.Add(_roiRectangle);
             }
 
             // 更新矩形位置和大小
@@ -149,7 +150,7 @@ namespace SmartVisionStation
             _isDrawingROI = false;
 
             // 释放鼠标捕获
-            HalconWindow.ReleaseMouseCapture();
+            TemplateHalconWindow.ReleaseMouseCapture();
 
             // 检查矩形是否有效
             if (_roiRectangle == null ||
@@ -158,7 +159,7 @@ namespace SmartVisionStation
             {
                 if (_roiRectangle != null)
                 {
-                    ROICanvas.Children.Remove(_roiRectangle);
+                    TemplateROICanvas.Children.Remove(_roiRectangle);
                     _roiRectangle = null;
                 }
 
@@ -199,7 +200,7 @@ namespace SmartVisionStation
 
             // 2. 限制图像处理区域
             HOperatorSet.ReduceDomain(
-                _currentImage,
+                _templateImage,
                 roiRegion,
                 out HObject reducedImage
             );
@@ -217,16 +218,16 @@ namespace SmartVisionStation
             // 移除界面上的 ROI 框，只保留裁剪后的图像
             if (_roiRectangle != null)
             {
-                ROICanvas.Children.Remove(_roiRectangle);
+                TemplateROICanvas.Children.Remove(_roiRectangle);
                 _roiRectangle = null;
             }
 
             // 将显示区域调整为裁剪图像的完整范围
-            SetDisplayPartForImage(_croppedImage);
+            SetDisplayPartForImage(_croppedImage, true);
 
             // 4. 清空窗口并显示裁剪结果
-            HalconWindow.HalconWindow.ClearWindow();
-            HalconWindow.HalconWindow.DispObj(_croppedImage);
+            TemplateHalconWindow.HalconWindow.ClearWindow();
+            TemplateHalconWindow.HalconWindow.DispObj(_croppedImage);
             // ROI 裁剪完成，自动创建 Shape Model
             CreateShapeModel();
 
@@ -317,10 +318,12 @@ namespace SmartVisionStation
                 );
 
                 // 清空窗口
-                HalconWindow.HalconWindow.ClearWindow();
+                TemplateHalconWindow.HalconWindow.ClearWindow();
 
-                // 显示裁剪后的 ROI 图像
-                HalconWindow.HalconWindow.DispObj(_croppedImage);
+                // 显示裁剪后的 ROI 图像和模板轮廓
+                TemplateHalconWindow.HalconWindow.DispObj(_croppedImage);
+                TemplateHalconWindow.HalconWindow.SetColor("green");
+                TemplateHalconWindow.HalconWindow.DispObj(_modelContours);
 
                 // 3. 标记模板创建成功
                 _modelCreated = true;
@@ -335,99 +338,64 @@ namespace SmartVisionStation
             }
         }
 
-        private void OpenImage_Click(object sender, RoutedEventArgs e)
+        private void OpenTemplateImage_Click(object sender, RoutedEventArgs e)
         {
-            // 1. 创建文件选择对话框
-            OpenFileDialog dialog = new OpenFileDialog();
+            LoadImage(true);
+        }
 
-            dialog.Title = "选择图片";
-            dialog.Filter = "图片文件|*.jpg;*.jpeg;*.png;*.bmp;*.tif;*.tiff";
+        private void OpenMatchImage_Click(object sender, RoutedEventArgs e)
+        {
+            LoadImage(false);
+        }
 
-            // 2. 用户选择图片后继续执行
-            if (dialog.ShowDialog() != true)
+        private void LoadImage(bool isTemplateImage)
+        {
+            OpenFileDialog dialog = new OpenFileDialog
             {
+                Title = isTemplateImage ? "选择模板图片" : "选择待匹配图片",
+                Filter = "图片文件|*.jpg;*.jpeg;*.png;*.bmp;*.tif;*.tiff"
+            };
+
+            if (dialog.ShowDialog() != true)
                 return;
-            }
 
             try
             {
-                // 3. 使用 HALCON 读取图片
                 HOperatorSet.ReadImage(out HObject newImage, dialog.FileName);
 
-                // 4. 获取图片宽度和高度
-                HOperatorSet.GetImageSize(
-                    newImage,
-                    out HTuple width,
-                    out HTuple height
-                );
-
-                // 5. 清空原来的显示内容
-                HalconWindow.HalconWindow.ClearWindow();
-
-                // 6. 根据窗口和图片的宽高比例设置显示区域
-                double imageWidth = width.D;
-                double imageHeight = height.D;
-
-                _imageWidth = imageWidth;
-                _imageHeight = imageHeight;
-
-                double controlWidth = HalconWindow.ActualWidth;
-                double controlHeight = HalconWindow.ActualHeight;
-
-                double imageAspect = imageWidth / imageHeight;
-                double controlAspect = controlWidth / controlHeight;
-
-                double row1 = 0;
-                double col1 = 0;
-                double row2 = imageHeight - 1;
-                double col2 = imageWidth - 1;
-
-                // 窗口比图片更宽：扩展左右显示范围
-                if (controlAspect > imageAspect)
+                if (isTemplateImage)
                 {
-                    double targetWidth = imageHeight * controlAspect;
-                    double extraWidth = (targetWidth - imageWidth) / 2;
-
-                    col1 = -extraWidth;
-                    col2 = imageWidth - 1 + extraWidth;
+                    _templateImage?.Dispose();
+                    _templateImage = newImage;
+                    _croppedImage?.Dispose();
+                    _croppedImage = null;
+                    _modelContours?.Dispose();
+                    _modelContours = null;
+                    _modelID.Dispose();
+                    _modelID = new HTuple();
+                    _modelCreated = false;
                 }
-                // 窗口比图片更高：扩展上下显示范围
                 else
                 {
-                    double targetHeight = imageWidth / controlAspect;
-                    double extraHeight = (targetHeight - imageHeight) / 2;
-
-                    row1 = -extraHeight;
-                    row2 = imageHeight - 1 + extraHeight;
+                    _currentImage?.Dispose();
+                    _currentImage = newImage;
                 }
 
-                // 保存当前显示范围，供 ROI 坐标转换使用
-                _partRow1 = row1;
-                _partCol1 = col1;
-                _partRow2 = row2;
-                _partCol2 = col2;
-
-                HalconWindow.HalconWindow.SetPart(
-                    row1, col1, row2, col2
-                );
-
-                // 7. 显示图片
-                HalconWindow.HalconWindow.DispObj(newImage);
-
-                // 8. 释放上一张图片
-                if (_currentImage != null)
+                if (isTemplateImage)
                 {
-                    _currentImage.Dispose();
+                    TemplateHalconWindow.HalconWindow.ClearWindow();
+                    SetDisplayPartForImage(newImage, true);
+                    TemplateHalconWindow.HalconWindow.DispObj(newImage);
+                }
+                else
+                {
+                    MatchHalconWindow.HalconWindow.ClearWindow();
+                    SetDisplayPartForImage(newImage, false);
+                    MatchHalconWindow.HalconWindow.DispObj(newImage);
                 }
 
-                // 9. 保存当前图片对象
-                _currentImage = newImage;
-
-                // 10. 释放临时参数
-                width.Dispose();
-                height.Dispose();
-
-                MessageBox.Show("图片加载成功！");
+                MessageBox.Show(
+                    isTemplateImage ? "模板图片加载成功！" : "待匹配图片加载成功！");
             }
             catch (Exception ex)
             {
@@ -443,8 +411,8 @@ namespace SmartVisionStation
                         out double column2)
         {
             // 获取 WPF 画布尺寸
-            double canvasWidth = ROICanvas.ActualWidth;
-            double canvasHeight = ROICanvas.ActualHeight;
+            double canvasWidth = TemplateROICanvas.ActualWidth;
+            double canvasHeight = TemplateROICanvas.ActualHeight;
 
             // 获取 WPF 矩形位置和大小
             double x1 = Canvas.GetLeft(_roiRectangle);
@@ -474,7 +442,7 @@ namespace SmartVisionStation
             column2 = Math.Max(0, Math.Min(column2, _imageWidth - 1));
         }
 
-        private void SetDisplayPartForImage(HObject image)
+        private void SetDisplayPartForImage(HObject image, bool isTemplateImage)
         {
             HOperatorSet.GetImageSize(
                 image,
@@ -486,8 +454,14 @@ namespace SmartVisionStation
             {
                 double imageWidth = width.D;
                 double imageHeight = height.D;
-                double controlWidth = HalconWindow.ActualWidth;
-                double controlHeight = HalconWindow.ActualHeight;
+                FrameworkElement displayControl = isTemplateImage
+                    ? TemplateHalconWindow
+                    : MatchHalconWindow;
+                double controlWidth = displayControl.ActualWidth;
+                double controlHeight = displayControl.ActualHeight;
+
+                _imageWidth = imageWidth;
+                _imageHeight = imageHeight;
 
                 if (imageWidth <= 0 || imageHeight <= 0 ||
                     controlWidth <= 0 || controlHeight <= 0)
@@ -523,12 +497,16 @@ namespace SmartVisionStation
                 _partRow2 = row2;
                 _partCol2 = column2;
 
-                HalconWindow.HalconWindow.SetPart(
-                    row1,
-                    column1,
-                    row2,
-                    column2
-                );
+                if (isTemplateImage)
+                {
+                    TemplateHalconWindow.HalconWindow.SetPart(
+                        row1, column1, row2, column2);
+                }
+                else
+                {
+                    MatchHalconWindow.HalconWindow.SetPart(
+                        row1, column1, row2, column2);
+                }
             }
             finally
             {
@@ -541,9 +519,9 @@ namespace SmartVisionStation
 
         private void CreateModel_Click(object sender, RoutedEventArgs e)
         {
-            if (_currentImage == null)
+            if (_templateImage == null)
             {
-                MessageBox.Show("请先打开一张图片！");
+                MessageBox.Show("请先打开模板图片！");
                 return;
             }
             // 进入 ROI 绘制状态
@@ -584,13 +562,13 @@ namespace SmartVisionStation
             try
             {
                 // 匹配时恢复原始图像的完整显示范围
-                SetDisplayPartForImage(_currentImage);
+                SetDisplayPartForImage(_currentImage, false);
 
                 // 1. 清空 HALCON 窗口
-                HalconWindow.HalconWindow.ClearWindow();
+                MatchHalconWindow.HalconWindow.ClearWindow();
 
                 // 2. 显示当前图像
-                HalconWindow.HalconWindow.DispObj(_currentImage);
+                MatchHalconWindow.HalconWindow.DispObj(_currentImage);
 
                 // 3. 执行 Shape Model 匹配
                 HOperatorSet.FindShapeModel(
@@ -624,7 +602,7 @@ namespace SmartVisionStation
                     1
                 );
 
-                HalconWindow.HalconWindow.SetColor("green");
+                MatchHalconWindow.HalconWindow.SetColor("green");
 
                 // 6. 遍历所有匹配结果
                 string resultText = $"成功找到 {score.Length} 个目标！\n\n";
@@ -655,7 +633,7 @@ namespace SmartVisionStation
                         );
 
                         // 显示当前目标轮廓
-                        HalconWindow.HalconWindow.DispObj(
+                        MatchHalconWindow.HalconWindow.DispObj(
                             transformedContours
                         );
 

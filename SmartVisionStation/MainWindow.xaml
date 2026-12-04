@@ -14,65 +14,88 @@
 
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- 顶部操作区 -->
-        <StackPanel Grid.Row="0"
-                    Orientation="Horizontal"
-                    Margin="10">
+        <Button Grid.Row="0"
+                Content="测试 HALCON"
+                Width="120"
+                Height="35"
+                HorizontalAlignment="Left"
+                Margin="25,10,0,5"
+                Click="TestHalcon_Click"/>
 
-            <!-- 测试 HALCON -->
-            <Button Content="测试 HALCON"
-                    Width="120"
-                    Height="35"
-                    Margin="0,0,10,0"
-                    Click="TestHalcon_Click"/>
+        <Grid Grid.Row="1" Margin="10,0,10,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-            <!-- 打开图片 -->
-            <Button Content="打开图片"
-                    Width="120"
-                    Height="35"
-                    Click="OpenImage_Click"/>
+            <GroupBox Grid.Column="0" Header="创建模板" Margin="0,0,5,0">
+                <StackPanel Orientation="Horizontal" Margin="8">
+                    <Button Content="打开模板图片"
+                            Width="120"
+                            Height="35"
+                            Margin="0,0,8,0"
+                            Click="OpenTemplateImage_Click"/>
+                    <Button Content="框选并创建模板"
+                            Width="130"
+                            Height="35"
+                            Click="CreateModel_Click"/>
+                </StackPanel>
+            </GroupBox>
 
-            <!-- 创建模板 -->
-            <Button Content="创建模板"
-                    Width="120"
-                    Height="35"
-                    Margin="10,0,0,0"
-                    Click="CreateModel_Click"/>
+            <GroupBox Grid.Column="1" Header="模板匹配" Margin="5,0,0,0">
+                <StackPanel Orientation="Horizontal" Margin="8">
+                    <Button Content="打开匹配图片"
+                            Width="120"
+                            Height="35"
+                            Margin="0,0,8,0"
+                            Click="OpenMatchImage_Click"/>
+                    <Button Content="开始匹配"
+                            Width="100"
+                            Height="35"
+                            Click="FindModel_Click"/>
+                </StackPanel>
+            </GroupBox>
+        </Grid>
 
-            <Button Content="模板匹配"
-        Width="100"
-        Height="35"
-        Margin="5"
-        Click="FindModel_Click"/>
+        <!-- 两个独立的图像显示区 -->
+        <Grid Grid.Row="2" Margin="10,0,10,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-        </StackPanel>
+            <GroupBox Grid.Column="0" Header="模板创建窗口" Margin="0,0,5,0">
+                <Grid>
+                    <ha:HSmartWindowControlWPF
+                        x:Name="TemplateHalconWindow"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Stretch"
+                        PreviewMouseLeftButtonDown="HalconWindow_MouseLeftButtonDown"
+                        PreviewMouseMove="HalconWindow_MouseMove"
+                        PreviewMouseLeftButtonUp="HalconWindow_MouseLeftButtonUp"
+                        PreviewMouseWheel="HalconWindow_MouseWheel"
+                        PreviewMouseRightButtonDown="HalconWindow_MouseButtonDown"
+                        PreviewMouseRightButtonUp="HalconWindow_MouseButtonUp"
+                        PreviewMouseDown="HalconWindow_MouseButtonDown"
+                        PreviewMouseUp="HalconWindow_MouseButtonUp"/>
 
-        <!-- HALCON 图像显示区 -->
-        <Grid Grid.Row="1">
+                    <Canvas
+                        x:Name="TemplateROICanvas"
+                        Background="Transparent"
+                        IsHitTestVisible="False"/>
+                </Grid>
+            </GroupBox>
 
-            <!-- HALCON 图像窗口 -->
-            <ha:HSmartWindowControlWPF
-                x:Name="HalconWindow"
-                HorizontalAlignment="Stretch"
-                VerticalAlignment="Stretch"
-                PreviewMouseLeftButtonDown="HalconWindow_MouseLeftButtonDown"
-                PreviewMouseMove="HalconWindow_MouseMove"
-                 PreviewMouseLeftButtonUp="HalconWindow_MouseLeftButtonUp"
-                 PreviewMouseWheel="HalconWindow_MouseWheel"
-                 PreviewMouseRightButtonDown="HalconWindow_MouseButtonDown"
-                 PreviewMouseRightButtonUp="HalconWindow_MouseButtonUp"
-                 PreviewMouseDown="HalconWindow_MouseButtonDown"
-                 PreviewMouseUp="HalconWindow_MouseButtonUp"/>
-
-            <!-- ROI 绘制画布 -->
-            <Canvas
-                x:Name="ROICanvas"
-                Background="Transparent"
-                IsHitTestVisible="False"/>
-
+            <GroupBox Grid.Column="1" Header="模板匹配窗口" Margin="5,0,0,0">
+                <ha:HSmartWindowControlWPF
+                    x:Name="MatchHalconWindow"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"/>
+            </GroupBox>
         </Grid>
 
     </Grid>
