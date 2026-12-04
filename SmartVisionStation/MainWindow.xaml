@@ -91,10 +91,30 @@
             </GroupBox>
 
             <GroupBox Grid.Column="1" Header="模板匹配窗口" Margin="5,0,0,0">
-                <ha:HSmartWindowControlWPF
-                    x:Name="MatchHalconWindow"
-                    HorizontalAlignment="Stretch"
-                    VerticalAlignment="Stretch"/>
+                <Grid>
+                    <ha:HSmartWindowControlWPF
+                        x:Name="MatchHalconWindow"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Stretch"/>
+
+                    <Border HorizontalAlignment="Left"
+                            VerticalAlignment="Top"
+                            Margin="8"
+                            Padding="8"
+                            Background="#CC202020"
+                            Visibility="Collapsed"
+                            IsHitTestVisible="False"
+                            x:Name="MatchResultPanel">
+                        <ScrollViewer MaxHeight="260"
+                                      MaxWidth="300"
+                                      VerticalScrollBarVisibility="Auto">
+                            <TextBlock x:Name="MatchResultText"
+                                       Foreground="White"
+                                       FontSize="13"
+                                       TextWrapping="Wrap"/>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
             </GroupBox>
         </Grid>
 

@@ -323,7 +323,40 @@ namespace SmartVisionStation
                 // 显示裁剪后的 ROI 图像和模板轮廓
                 TemplateHalconWindow.HalconWindow.DispObj(_croppedImage);
                 TemplateHalconWindow.HalconWindow.SetColor("green");
-                TemplateHalconWindow.HalconWindow.DispObj(_modelContours);
+
+                HOperatorSet.GetImageSize(
+                    _croppedImage,
+                    out HTuple templateWidth,
+                    out HTuple templateHeight
+                );
+
+                HOperatorSet.VectorAngleToRigid(
+                    0,
+                    0,
+                    0,
+                    templateHeight.D / 2.0,
+                    templateWidth.D / 2.0,
+                    0,
+                    out HTuple templateTransform
+                );
+
+                HOperatorSet.AffineTransContourXld(
+                    _modelContours,
+                    out HObject alignedContours,
+                    templateTransform
+                );
+
+                try
+                {
+                    TemplateHalconWindow.HalconWindow.DispObj(alignedContours);
+                }
+                finally
+                {
+                    alignedContours.Dispose();
+                    templateTransform.Dispose();
+                    templateWidth.Dispose();
+                    templateHeight.Dispose();
+                }
 
                 // 3. 标记模板创建成功
                 _modelCreated = true;
@@ -379,6 +412,12 @@ namespace SmartVisionStation
                 {
                     _currentImage?.Dispose();
                     _currentImage = newImage;
+                }
+
+                if (!isTemplateImage)
+                {
+                    MatchResultText.Text = string.Empty;
+                    MatchResultPanel.Visibility = Visibility.Collapsed;
                 }
 
                 if (isTemplateImage)
@@ -561,6 +600,9 @@ namespace SmartVisionStation
 
             try
             {
+                MatchResultText.Text = string.Empty;
+                MatchResultPanel.Visibility = Visibility.Collapsed;
+
                 // 匹配时恢复原始图像的完整显示范围
                 SetDisplayPartForImage(_currentImage, false);
 
@@ -591,7 +633,8 @@ namespace SmartVisionStation
                 // 4. 判断是否找到目标
                 if (score.Length == 0)
                 {
-                    MessageBox.Show("没有找到匹配目标！");
+                    MatchResultText.Text = "没有找到匹配目标！";
+                    MatchResultPanel.Visibility = Visibility.Visible;
                     return;
                 }
 
@@ -663,8 +706,9 @@ namespace SmartVisionStation
                     }
                 }
 
-                // 7. 显示所有匹配结果
-                MessageBox.Show(resultText);
+                // 7. 在匹配图片上显示所有匹配结果
+                MatchResultText.Text = resultText;
+                MatchResultPanel.Visibility = Visibility.Visible;
             }
             catch (HalconException ex)
             {
