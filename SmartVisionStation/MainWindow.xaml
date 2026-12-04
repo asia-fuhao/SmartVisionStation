@@ -60,7 +60,12 @@
                 VerticalAlignment="Stretch"
                 PreviewMouseLeftButtonDown="HalconWindow_MouseLeftButtonDown"
                 PreviewMouseMove="HalconWindow_MouseMove"
-                PreviewMouseLeftButtonUp="HalconWindow_MouseLeftButtonUp"/>
+                 PreviewMouseLeftButtonUp="HalconWindow_MouseLeftButtonUp"
+                 PreviewMouseWheel="HalconWindow_MouseWheel"
+                 PreviewMouseRightButtonDown="HalconWindow_MouseButtonDown"
+                 PreviewMouseRightButtonUp="HalconWindow_MouseButtonUp"
+                 PreviewMouseDown="HalconWindow_MouseButtonDown"
+                 PreviewMouseUp="HalconWindow_MouseButtonUp"/>
 
             <!-- ROI 绘制画布 -->
             <Canvas

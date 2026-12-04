@@ -22,6 +22,9 @@ namespace SmartVisionStation
         // 是否正在框选 ROI
         private bool _isDrawingROI = false;
 
+        // 是否锁定图像显示区域，锁定后禁止鼠标平移和缩放
+        private bool _isImageLocked = true;
+
         // ROI 起点坐标
         private System.Windows.Point _roiStartPoint;
 
@@ -49,6 +52,12 @@ namespace SmartVisionStation
         // 鼠标按下事件
         private void HalconWindow_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
+            if (_isImageLocked && !_isDrawingROI)
+            {
+                e.Handled = true;
+                return;
+            }
+
             if (!_isDrawingROI)
                 return;
 
@@ -63,6 +72,12 @@ namespace SmartVisionStation
         // 鼠标移动事件
         private void HalconWindow_MouseMove(object sender, MouseEventArgs e)
         {
+            if (_isImageLocked && !_isDrawingROI)
+            {
+                e.Handled = true;
+                return;
+            }
+
             // 当前没有进行 ROI 框选，直接返回
             if (!_isDrawingROI)
                 return;
@@ -118,6 +133,12 @@ namespace SmartVisionStation
         // 鼠标松开事件
         private void HalconWindow_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
+            if (_isImageLocked && !_isDrawingROI)
+            {
+                e.Handled = true;
+                return;
+            }
+
             // 如果当前没有进行 ROI 框选，直接返回
             if (!_isDrawingROI)
                 return;
@@ -161,11 +182,11 @@ namespace SmartVisionStation
 
 
             ConvertRoiToHalcon(
-    out double row1,
-    out double column1,
-    out double row2,
-    out double column2
-);
+                        out double row1,
+                        out double column1,
+                        out double row2,
+                        out double column2
+                    );
 
             // 1. 根据坐标生成矩形区域
             HOperatorSet.GenRectangle1(
@@ -193,6 +214,16 @@ namespace SmartVisionStation
                 out _croppedImage
             );
 
+            // 移除界面上的 ROI 框，只保留裁剪后的图像
+            if (_roiRectangle != null)
+            {
+                ROICanvas.Children.Remove(_roiRectangle);
+                _roiRectangle = null;
+            }
+
+            // 将显示区域调整为裁剪图像的完整范围
+            SetDisplayPartForImage(_croppedImage);
+
             // 4. 清空窗口并显示裁剪结果
             HalconWindow.HalconWindow.ClearWindow();
             HalconWindow.HalconWindow.DispObj(_croppedImage);
@@ -208,6 +239,26 @@ namespace SmartVisionStation
             );
 
             MessageBox.Show("ROI 框选完成！");
+        }
+
+        private void HalconWindow_MouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (_isImageLocked)
+                e.Handled = true;
+        }
+
+        private void HalconWindow_MouseButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (_isImageLocked &&
+                !(e.ChangedButton == MouseButton.Left && _isDrawingROI))
+                e.Handled = true;
+        }
+
+        private void HalconWindow_MouseButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (_isImageLocked &&
+                !(e.ChangedButton == MouseButton.Left && _isDrawingROI))
+                e.Handled = true;
         }
 
 
@@ -270,12 +321,6 @@ namespace SmartVisionStation
 
                 // 显示裁剪后的 ROI 图像
                 HalconWindow.HalconWindow.DispObj(_croppedImage);
-
-                // 设置绿色显示模板轮廓
-                HalconWindow.HalconWindow.SetColor("green");
-
-                // 显示模板轮廓
-                HalconWindow.HalconWindow.DispObj(_modelContours);
 
                 // 3. 标记模板创建成功
                 _modelCreated = true;
@@ -392,10 +437,10 @@ namespace SmartVisionStation
 
 
         private void ConvertRoiToHalcon(
-    out double row1,
-    out double column1,
-    out double row2,
-    out double column2)
+                        out double row1,
+                        out double column1,
+                        out double row2,
+                        out double column2)
         {
             // 获取 WPF 画布尺寸
             double canvasWidth = ROICanvas.ActualWidth;
@@ -427,6 +472,69 @@ namespace SmartVisionStation
 
             column1 = Math.Max(0, Math.Min(column1, _imageWidth - 1));
             column2 = Math.Max(0, Math.Min(column2, _imageWidth - 1));
+        }
+
+        private void SetDisplayPartForImage(HObject image)
+        {
+            HOperatorSet.GetImageSize(
+                image,
+                out HTuple width,
+                out HTuple height
+            );
+
+            try
+            {
+                double imageWidth = width.D;
+                double imageHeight = height.D;
+                double controlWidth = HalconWindow.ActualWidth;
+                double controlHeight = HalconWindow.ActualHeight;
+
+                if (imageWidth <= 0 || imageHeight <= 0 ||
+                    controlWidth <= 0 || controlHeight <= 0)
+                {
+                    return;
+                }
+
+                double imageAspect = imageWidth / imageHeight;
+                double controlAspect = controlWidth / controlHeight;
+
+                double row1 = 0;
+                double column1 = 0;
+                double row2 = imageHeight - 1;
+                double column2 = imageWidth - 1;
+
+                if (controlAspect > imageAspect)
+                {
+                    double targetWidth = imageHeight * controlAspect;
+                    double extraWidth = (targetWidth - imageWidth) / 2;
+                    column1 = -extraWidth;
+                    column2 = imageWidth - 1 + extraWidth;
+                }
+                else
+                {
+                    double targetHeight = imageWidth / controlAspect;
+                    double extraHeight = (targetHeight - imageHeight) / 2;
+                    row1 = -extraHeight;
+                    row2 = imageHeight - 1 + extraHeight;
+                }
+
+                _partRow1 = row1;
+                _partCol1 = column1;
+                _partRow2 = row2;
+                _partCol2 = column2;
+
+                HalconWindow.HalconWindow.SetPart(
+                    row1,
+                    column1,
+                    row2,
+                    column2
+                );
+            }
+            finally
+            {
+                width.Dispose();
+                height.Dispose();
+            }
         }
 
 
@@ -475,6 +583,9 @@ namespace SmartVisionStation
 
             try
             {
+                // 匹配时恢复原始图像的完整显示范围
+                SetDisplayPartForImage(_currentImage);
+
                 // 1. 清空 HALCON 窗口
                 HalconWindow.HalconWindow.ClearWindow();
 
