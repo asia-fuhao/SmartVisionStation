@@ -14,6 +14,9 @@ namespace SmartVisionStation
         // 保存当前裁剪出来的 ROI 图像
         private HObject? _croppedImage;
         private HObject? _templateImage;
+        private HTuple _acqHandle = new HTuple();
+        private bool _cameraConnected;
+
         // HALCON 形状模板句柄
         private HTuple _modelID = new HTuple();
 
@@ -281,6 +284,83 @@ namespace SmartVisionStation
                 MessageBox.Show(
                     "HALCON 调用失败：\n" + ex.Message
                 );
+            }
+        }
+
+        private void ConnectCamera_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_cameraConnected)
+                {
+                    HOperatorSet.CloseFramegrabber(_acqHandle);
+                    _acqHandle.Dispose();
+                    _acqHandle = new HTuple();
+                    _cameraConnected = false;
+                }
+
+                HOperatorSet.OpenFramegrabber(
+                    "MediaFoundation",
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    "progressive",
+                    -1,
+                    "default",
+                    -1,
+                    "false",
+                    "default",
+                    "default",
+                    0,
+                    -1,
+                    out _acqHandle
+                );
+
+                _cameraConnected = true;
+                CameraStatusText.Text = "状态：相机已连接";
+                MessageBox.Show("相机连接成功！");
+            }
+            catch (HalconException ex)
+            {
+                _cameraConnected = false;
+                CameraStatusText.Text = "状态：连接失败";
+                MessageBox.Show("相机连接失败：\n" + ex.Message);
+            }
+        }
+
+        private void GrabCameraImage_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_cameraConnected)
+            {
+                MessageBox.Show("请先连接相机。");
+                return;
+            }
+
+            try
+            {
+                HOperatorSet.GrabImageAsync(
+                    out HObject cameraImage,
+                    _acqHandle,
+                    -1
+                );
+
+                _currentImage?.Dispose();
+                _currentImage = cameraImage;
+                MatchResultText.Text = string.Empty;
+                MatchResultPanel.Visibility = Visibility.Collapsed;
+
+                MatchHalconWindow.HalconWindow.ClearWindow();
+                SetDisplayPartForImage(cameraImage, false);
+                MatchHalconWindow.HalconWindow.DispObj(cameraImage);
+                CameraStatusText.Text = "状态：已连接，已采集一帧";
+            }
+            catch (HalconException ex)
+            {
+                CameraStatusText.Text = "状态：采集失败";
+                MessageBox.Show("采集图像失败：\n" + ex.Message);
             }
         }
 
@@ -724,6 +804,24 @@ namespace SmartVisionStation
                 angle.Dispose();
                 score.Dispose();
             }
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            if (_cameraConnected)
+            {
+                HOperatorSet.CloseFramegrabber(_acqHandle);
+                _cameraConnected = false;
+            }
+
+            _acqHandle.Dispose();
+            _currentImage?.Dispose();
+            _templateImage?.Dispose();
+            _croppedImage?.Dispose();
+            _modelContours?.Dispose();
+            _modelID.Dispose();
+
+            base.OnClosed(e);
         }
     }
 }

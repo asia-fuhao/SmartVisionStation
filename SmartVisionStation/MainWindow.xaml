@@ -18,15 +18,38 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Button Grid.Row="0"
-                Content="测试 HALCON"
-                Width="120"
-                Height="35"
-                HorizontalAlignment="Left"
-                Margin="25,10,0,5"
-                Click="TestHalcon_Click"/>
+        <GroupBox Grid.Row="0"
+                  Header="相机连接助手"
+                  Margin="10,10,10,5">
+            <Grid Margin="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
 
-        <Grid Grid.Row="1" Margin="10,0,10,10">
+                <TextBlock Grid.Column="0"
+                           x:Name="CameraStatusText"
+                           Text="状态：未连接"
+                           VerticalAlignment="Center"
+                           Foreground="Gray"/>
+
+                <Button Grid.Column="1"
+                        Content="连接本地摄像头"
+                        Width="125"
+                        Height="28"
+                        Margin="0,0,6,0"
+                        Click="ConnectCamera_Click"/>
+
+                <Button Grid.Column="2"
+                        Content="采集一帧"
+                        Width="85"
+                        Height="28"
+                        Click="GrabCameraImage_Click"/>
+            </Grid>
+        </GroupBox>
+
+        <Grid Grid.Row="1" Margin="10,0,10,5">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="*"/>
@@ -62,7 +85,7 @@
         </Grid>
 
         <!-- 两个独立的图像显示区 -->
-        <Grid Grid.Row="2" Margin="10,0,10,10">
+        <Grid Grid.Row="3" Margin="10,0,10,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="*"/>
